@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; background: #212121; color: white; padding: 20px; }
+        .request-box { border: 1px solid #444; margin-bottom: 20px; padding: 15px; background: #2b2b2b; }
+        .method { color: #FFB300; font-weight: bold; }
+        .url { color: #81C784; }
+        pre { background: #121212; padding: 10px; overflow: auto; border-radius: 4px; }
+        .status { color: #4CAF50; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>API Test Results (Postman Simulation)</h1>
+    
+    <div id="results"></div>
+
+    <script>
+        async function runTests() {
+            const results = document.getElementById('results');
+            
+            async function addResult(title, method, url, body, headers, responseText) {
+                const div = document.createElement('div');
+                div.className = 'request-box';
+                div.innerHTML = `
+                    <h3>${title}</h3>
+                    <p><span class="method">${method}</span> <span class="url">${url}</span></p>
+                    <p><strong>Request Body:</strong></p>
+                    <pre>${JSON.stringify(body, null, 2)}</pre>
+                    <p><span class="status">Response:</span></p>
+                    <pre>${responseText}</pre>
+                `;
+                results.appendChild(div);
+            }
+
+            try {
+                // 1. Register
+                const regRes = await fetch('http://localhost:3000/api/v1/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: 'admin_test', password: 'Password123!', email: 'admin_test@example.com' })
+                });
+                const regText = await regRes.text();
+                await addResult('1. Register User', 'POST', '/api/v1/auth/register', { username: 'admin_test', password: 'Password123!', email: 'admin_test@example.com' }, {}, regText);
+
+                // 2. Login
+                const loginRes = await fetch('http://localhost:3000/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: 'admin_test', password: 'Password123!' })
+                });
+                const loginData = await loginRes.json();
+                const token = loginData.token;
+                await addResult('2. Login', 'POST', '/api/v1/auth/login', { username: 'admin_test', password: 'Password123!' }, {}, JSON.stringify(loginData, null, 2));
+
+                // 3. Me
+                const meRes = await fetch('http://localhost:3000/api/v1/auth/me', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const meData = await meRes.json();
+                await addResult('3. Get Profile (/me)', 'GET', '/api/v1/auth/me', null, { 'Authorization': `Bearer ${token}` }, JSON.stringify(meData, null, 2));
+
+                // 4. Change Password
+                const cpRes = await fetch('http://localhost:3000/api/v1/auth/changepassword', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ oldpassword: 'Password123!', newpassword: 'NewPassword123!' })
+                });
+                const cpData = await cpRes.json();
+                await addResult('4. Change Password', 'POST', '/api/v1/auth/changepassword', { oldpassword: 'Password123!', newpassword: 'NewPassword123!' }, { 'Authorization': `Bearer ${token}` }, JSON.stringify(cpData, null, 2));
+
+            } catch (e) {
+                results.innerHTML += `<div style="color:red">Error: ${e.message}</div>`;
+            }
+        }
+        runTests();
+    </script>
+</body>
+</html>
